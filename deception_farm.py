@@ -124,15 +124,19 @@ class DeceptionFarm:
         self.servers: list[asyncio.AbstractServer] = []
 
     async def start(self) -> None:
-        for service, config in SERVICE_CONFIG.items():
-            server = await asyncio.start_server(
-                lambda reader, writer, service=service: self.handle(service, reader, writer),
-                self.host,
-                int(config["port"]),
-            )
-            self.servers.append(server)
-            sockets = ", ".join(str(sock.getsockname()) for sock in server.sockets or [])
-            print(f"[+] {service} decoy listening on {sockets}")
+        try:
+            for service, config in SERVICE_CONFIG.items():
+                server = await asyncio.start_server(
+                    lambda reader, writer, service=service: self.handle(service, reader, writer),
+                    self.host,
+                    int(config["port"]),
+                )
+                self.servers.append(server)
+                sockets = ", ".join(str(sock.getsockname()) for sock in server.sockets or [])
+                print(f"[+] {service} decoy listening on {sockets}")
+        except Exception:
+            await self.stop()
+            raise
         print("[+] Safe mode: no command execution, authentication, or outbound traffic")
 
     async def handle(

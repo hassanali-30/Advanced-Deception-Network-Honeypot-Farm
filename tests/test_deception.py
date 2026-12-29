@@ -87,6 +87,38 @@ def test_fragmented_payload_is_collected_before_analysis():
     assert payload_metadata(payload)["indicators"] == ["http://example.test"]
 
 
+def test_start_closes_started_servers_when_later_bind_fails(tmp_path, monkeypatch):
+    class Server:
+        sockets = []
+        closed = False
+        waited = False
+
+        def close(self):
+            self.closed = True
+
+        async def wait_closed(self):
+            self.waited = True
+
+    server = Server()
+    calls = 0
+
+    async def start_server(*_args, **_kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return server
+        raise OSError("port already in use")
+
+    monkeypatch.setattr("deception_farm.asyncio.start_server", start_server)
+    farm = DeceptionFarm("127.0.0.1", str(tmp_path / "events.jsonl"))
+
+    with pytest.raises(OSError, match="port already in use"):
+        asyncio.run(farm.start())
+
+    assert server.closed
+    assert server.waited
+
+
 def test_payload_reader_rejects_non_positive_limit():
     class UnusedReader:
         async def read(self, _limit):
